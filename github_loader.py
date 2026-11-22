@@ -22,7 +22,6 @@ def validate_github_env() -> None:
         for var_name, value in [
             ("GITHUB_OWNER", GITHUB_OWNER),
             ("GITHUB_REPO", GITHUB_REPO),
-            ("GITHUB_TOKEN", GITHUB_TOKEN),
         ]
         if not value
     ]
@@ -34,10 +33,10 @@ def _github_api_request(endpoint: str) -> Union[Dict[str, Any], List[Dict[str, A
     """Helper method to make authenticated requests to the GitHub API."""
     validate_github_env()
 
-    headers = {
-        "Authorization": f"token {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github.v3+json",
-    }
+    headers = {"Accept": "application/vnd.github.v3+json"}
+    if GITHUB_TOKEN:
+        headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+        
     url = f"{GITHUB_API_URL}/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{endpoint.lstrip('/')}"
     
     response = requests.get(url, headers=headers, timeout=10)
