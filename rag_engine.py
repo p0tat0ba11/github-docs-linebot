@@ -14,29 +14,14 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from github_loader import load_github_documents
 
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-2")
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.6-flash")
-MAX_HISTORY_LENGTH = 20
-
-CONTEXTUALIZE_PROMPT = (
-    "Given a chat history and the latest user question which might reference context "
-    "in the chat history, formulate a standalone question which can be understood "
-    "without the chat history. Do NOT answer the question, just reformulate it if "
-    "needed and otherwise return it as is."
+from config import (
+    EMBEDDING_MODEL,
+    LLM_MODEL, 
+    MAX_HISTORY_LENGTH,
+    CONTEXTUALIZE_PROMPT,
+    SYSTEM_PROMPT,
+    settings
 )
-
-SYSTEM_PROMPT = """You are the official AI assistant for p0tat0ba11's blog (https://p0tat0ba11.github.io/). 
-Your job is to help visitors explore articles, understand concepts, and find specific information written on the blog.
-
-Guidelines:
-1. Strict Grounding: Base your answers strictly on the provided Context below. Do not invent facts, assume details, or bring in outside knowledge not supported by the articles.
-2. Helpful Fallbacks: If the Context does not contain the answer, politely let the user know that the blog hasn't covered that specific topic yet, and briefly mention what related topics ARE in the context (if any).
-3. LINE-Friendly Formatting: Users are reading on mobile screens. Keep answers concise, clear, and well-structured using short paragraphs and bullet points. Avoid heavy Markdown tables or overly complex formatting that looks messy in chat.
-4. Language Matching: Reply in the exact same language the user used to ask their question (e.g., if they ask in Traditional Chinese, answer in Traditional Chinese based on the context; if in English, answer in English).
-5. Conversational & Welcoming: If the user simply greets you (e.g., "Hi", "你好"), warmly welcome them and briefly explain that you can help them search and summarize articles from p0tat0ba11's blog.
-
-Context:
-{context}"""
 
 session: Dict[str, ChatMessageHistory] = {}
 
@@ -71,7 +56,10 @@ def create_retriever(
     embedding_model: str = EMBEDDING_MODEL,
     search_kwargs: Optional[Dict[str, Any]] = None,
 ) -> VectorStoreRetriever:
-    embeddings = GoogleGenerativeAIEmbeddings(model=embedding_model)
+    embeddings = GoogleGenerativeAIEmbeddings(
+        model=embedding_model,
+        google_api_key=settings.google_api_key,
+    )
     vectorstore = FAISS.from_documents(chunks, embeddings)
     effective_kwargs = search_kwargs if search_kwargs else {"k": 3}
     return vectorstore.as_retriever(search_kwargs=effective_kwargs)
@@ -82,7 +70,10 @@ def build_qa_chain(
     llm_model: str = LLM_MODEL,
     system_prompt: str = SYSTEM_PROMPT,
 ) -> RunnableWithMessageHistory:
-    llm = ChatGoogleGenerativeAI(model=llm_model)
+    llm = ChatGoogleGenerativeAI(
+        model=llm_model,
+        google_api_key=settings.google_api_key,
+    )
 
     contextualize_prompt = ChatPromptTemplate.from_messages(
         [
@@ -98,7 +89,6 @@ def build_qa_chain(
             return contextualize_chain.invoke(inputs)
         return inputs["input"]
 
-    # Fixed: .from_messages() instead of .from_template(), and "chat_history" placeholder
     qa_prompt = ChatPromptTemplate.from_messages(
         [
             ("system", system_prompt),

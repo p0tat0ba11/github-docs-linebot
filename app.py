@@ -1,4 +1,3 @@
-import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from linebot.v3.messaging import (
@@ -12,26 +11,16 @@ from linebot.v3.webhook import WebhookHandler
 from linebot.v3.webhooks import MessageEvent, TextMessageContent
 from sqlalchemy import event
 
+from config import settings
 from rag_engine import initialize_rag_pipeline
 
-LINE_CHANNEL_ACCESS_TOKEN = os.getenv("LINE_CHANNEL_ACCESS_TOKEN")
-LINE_CHANNEL_SECRET = os.getenv("LINE_CHANNEL_SECRET")
-
-if not LINE_CHANNEL_ACCESS_TOKEN:
-    raise ValueError("Missing required environment variable: LINE_CHANNEL_ACCESS_TOKEN")
-if not LINE_CHANNEL_SECRET:
-    raise ValueError("Missing required environment variable: LINE_CHANNEL_SECRET")
-
-configuration = Configuration(access_token=LINE_CHANNEL_ACCESS_TOKEN)
-handler = WebhookHandler(LINE_CHANNEL_SECRET)
-
-rag_chain = None
+configuration = Configuration(access_token=settings.line_channel_access_token)
+handler = WebhookHandler(settings.line_channel_secret)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global rag_chain
-    rag_chain = initialize_rag_pipeline()
-    yield rag_chain
+    app.state.rag_chain = initialize_rag_pipeline()
+    yield
 
 app = FastAPI(lifespan=lifespan)
 
@@ -47,13 +36,14 @@ async def callback(request: Request):
         handler.handle(body.decode("utf-8"), signature)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return "OK"
+    return {"status": "ok"}
 
 @handler.add(MessageEvent, message=TextMessageContent)
 def handle_message(event: MessageEvent):
     user_question = event.message.text
-    session_id = getattr(event.source, "user_id", None) or "default_session"
+    session_id = event.source.user_id
 
+    rag_chain = app.state.rag_chain
     try:
         answer = rag_chain.invoke(
             {"input": user_question},

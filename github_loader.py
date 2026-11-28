@@ -1,20 +1,16 @@
 import base64
-import os
 from typing import Any, Dict, List, Union
 
-import dotenv
 import requests
 from langchain_core.documents import Document
 
-dotenv.load_dotenv()
-
-GITHUB_API_URL = "https://api.github.com"
-GITHUB_OWNER = os.getenv("GITHUB_OWNER")
-GITHUB_REPO = os.getenv("GITHUB_REPO")
-GITHUB_DIR_PATH = os.getenv("GITHUB_DIR_PATH", "")
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
-
-
+from config import (
+    GITHUB_API_URL,
+    GITHUB_OWNER,
+    GITHUB_REPO,
+    GITHUB_DIR_PATH,
+    settings
+)
 def validate_github_env() -> None:
     """Validate that all required GitHub environment variables are present."""
     missing = [
@@ -34,8 +30,8 @@ def _github_api_request(endpoint: str) -> Union[Dict[str, Any], List[Dict[str, A
     validate_github_env()
 
     headers = {"Accept": "application/vnd.github.v3+json"}
-    if GITHUB_TOKEN:
-        headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+    if settings.github_token:
+        headers["Authorization"] = f"Bearer {settings.github_token}"
         
     url = f"{GITHUB_API_URL}/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{endpoint.lstrip('/')}"
     
